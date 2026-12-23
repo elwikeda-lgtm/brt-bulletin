@@ -1879,8 +1879,9 @@
     <div class="clockblock">
       <div class="time" id="clockTime">--:--</div>
       <div class="date" id="clockDate">&nbsp;</div>
-      <div class="build-stamp">Published Dec 23, 2026 · 11:03 AM</div>
+      <div class="build-stamp">Published Dec 24, 2026 · 7:03 AM</div>
       <div class="build-stamp" id="fsStatus">Fullscreen test: checking&hellip;</div>
+      <div class="build-stamp" id="musicStatus" style="display:none;">Holiday music: off</div>
     </div>
   </div>
 
@@ -3143,5 +3144,138 @@
   })();
 </script>
 
+<script>
+(function () {
+  // Quiet instrumental holiday background music for the LG webOS TV kiosk
+  // ONLY. Browsers (the Claude-artifact preview, GitHub Pages viewed on a
+  // laptop/phone) stay silent by default — kiosk apps can autoplay audio
+  // freely, but a desktop/mobile browser tab playing unprompted sound is a
+  // bad surprise for anyone just viewing the bulletin online. Detection is
+  // by user-agent; ?music=on / ?music=off in the URL overrides it either way
+  // (handy for testing on a laptop, or for silencing the actual TV).
+  // Self-expires with the rest of the holiday effects (Palau time, UTC+9).
+  var MUSIC_EXPIRES = '2027-01-02';
+  var palauToday = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  if (palauToday >= MUSIC_EXPIRES) return;
+
+  var params = new URLSearchParams(location.search);
+  var override = params.get('music'); // 'on' | 'off' | null
+  var isWebOS = /Web0S|WebOS|NetCast|SmartTV/i.test(navigator.userAgent);
+  var enabled = override === 'on' ? true : override === 'off' ? false : isWebOS;
+  if (!enabled) return;
+
+  var statusEl = document.getElementById('musicStatus');
+  function setStatus(text) {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.style.display = '';
+  }
+  setStatus('Holiday music: starting\u2026');
+
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) { setStatus('Holiday music: unsupported'); return; }
+  var ctx = new Ctx();
+
+  var master = ctx.createGain();
+  master.gain.value = 0; // fade in below, avoids a startup pop
+  var lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 3200;
+  master.connect(lp);
+  lp.connect(ctx.destination);
+
+  // equal-temperament note table, A4 = 440Hz
+  var NOTE = {
+    C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77
+  };
+
+  // Two simple, very well-known public-domain carol melodies, played as a
+  // soft music-box/bell tone (triangle fundamental + a quiet octave-up sine
+  // for shimmer). Not aiming for a studio-accurate transcription — just a
+  // recognizable, pleasant office-TV ambiance.
+  var PLAYLIST = [
+    {
+      name: 'Jingle Bells',
+      beatMs: 430,
+      notes: [
+        ['E4', 0.5], ['E4', 0.5], ['E4', 1],
+        ['E4', 0.5], ['E4', 0.5], ['E4', 1],
+        ['E4', 0.5], ['G4', 0.5], ['C4', 0.5], ['D4', 0.5], ['E4', 2],
+        ['F4', 0.5], ['F4', 0.5], ['F4', 1], ['F4', 0.5], ['F4', 0.5],
+        ['E4', 0.5], ['E4', 0.5], ['E4', 0.5], ['E4', 0.5],
+        ['D4', 0.5], ['D4', 0.5], ['E4', 0.5], ['D4', 1], ['G4', 2]
+      ]
+    },
+    {
+      name: 'Joy to the World',
+      beatMs: 560,
+      notes: [
+        ['C5', 1], ['B4', 1], ['A4', 1], ['G4', 1],
+        ['F4', 1], ['E4', 1], ['D4', 1], ['C4', 2],
+        [null, 1]
+      ]
+    }
+  ];
+
+  function playNote(freq, startAt, beats, beatMs) {
+    if (!freq) return; // rest
+    var dur = (beats * beatMs) / 1000;
+    var osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    var shimmer = ctx.createOscillator();
+    shimmer.type = 'sine';
+    shimmer.frequency.value = freq * 2;
+    var g = ctx.createGain();
+    var sg = ctx.createGain();
+    osc.connect(g); g.connect(master);
+    shimmer.connect(sg); sg.connect(master);
+    var attack = 0.02, release = Math.min(0.25, dur * 0.4);
+    g.gain.setValueAtTime(0, startAt);
+    g.gain.linearRampToValueAtTime(0.5, startAt + attack);
+    g.gain.setValueAtTime(0.5, Math.max(startAt + attack, startAt + dur - release));
+    g.gain.linearRampToValueAtTime(0, startAt + dur);
+    sg.gain.setValueAtTime(0, startAt);
+    sg.gain.linearRampToValueAtTime(0.12, startAt + attack);
+    sg.gain.linearRampToValueAtTime(0, startAt + Math.min(dur, 0.3));
+    osc.start(startAt); osc.stop(startAt + dur + 0.05);
+    shimmer.start(startAt); shimmer.stop(startAt + dur + 0.05);
+  }
+
+  var songIndex = 0;
+  function playSong() {
+    var song = PLAYLIST[songIndex % PLAYLIST.length];
+    var t = ctx.currentTime + 0.1;
+    var totalBeats = 0;
+    song.notes.forEach(function (n) {
+      playNote(NOTE[n[0]], t, n[1], song.beatMs);
+      t += (n[1] * song.beatMs) / 1000;
+      totalBeats += n[1];
+    });
+    var totalMs = (totalBeats * song.beatMs) + 1600; // + gap before next song
+    songIndex++;
+    setTimeout(playSong, totalMs);
+  }
+
+  function start() {
+    if (ctx.state === 'suspended') ctx.resume();
+    master.gain.linearRampToValueAtTime(0.13, ctx.currentTime + 1.2);
+    setStatus('Holiday music: on' + (isWebOS ? ' (webOS)' : ' (forced)'));
+    playSong();
+  }
+  start();
+
+  // Defensive fallback: if this platform actually enforces an autoplay
+  // gesture requirement despite being a kiosk, unlock on the first touch/
+  // click/key so the music isn't silently stuck suspended forever.
+  if (ctx.state === 'suspended') {
+    ['pointerdown', 'click', 'keydown'].forEach(function (evt) {
+      document.addEventListener(evt, function () { ctx.resume(); }, { once: true });
+    });
+  }
+})();
+</script>
 
 </body></html>
