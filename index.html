@@ -1646,6 +1646,48 @@
     padding: clamp(10px, 1.6vh, 18px) clamp(22px, 2.6vw, 34px);
   }
   .xmas-box-foot .xmas-foot { margin: 0; }
+  .countdown-label {
+    font-size: clamp(14px, 1.3vw, 20px);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin: 0;
+  }
+  .countdown-grid {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: clamp(10px, 1.6vw, 22px);
+  }
+  .countdown-unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: clamp(70px, 7vw, 120px);
+  }
+  .countdown-n {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 700;
+    font-size: clamp(42px, 6vw, 96px);
+    color: var(--accent-gold);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .countdown-l {
+    font-size: clamp(11px, 0.95vw, 15px);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+  .countdown-sep {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 700;
+    font-size: clamp(32px, 4.5vw, 72px);
+    color: var(--ink-muted);
+    align-self: center;
+    margin-top: -14px;
+  }
   /* a soft drift of snow resting on top of the box below it */
   .snow-cap::before {
     content: "";
@@ -1879,7 +1921,7 @@
     <div class="clockblock">
       <div class="time" id="clockTime">--:--</div>
       <div class="date" id="clockDate">&nbsp;</div>
-      <div class="build-stamp">Published Dec 24, 2026 · 7:03 AM</div>
+      <div class="build-stamp">Published Dec 28, 2026 · 9:27 AM</div>
       <div class="build-stamp" id="fsStatus">Fullscreen test: checking&hellip;</div>
       <div class="build-stamp" id="musicStatus" style="display:none;">Holiday music: off</div>
     </div>
@@ -2167,6 +2209,36 @@
         </div>
         <div class="xmas-box xmas-box-foot snow-cap">
           <p class="xmas-foot">Merry Christmas and a bright New Year to you and your families.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 1g: New Year's countdown (auto-retires Jan 3, 2027) -->
+    <section class="slide" data-slide data-expires="2027-01-03">
+      <div class="slide-heading">
+        <div>
+          <p class="slide-kicker">Counting Down</p>
+          <h1 class="slide-title">Welcome, 2027</h1>
+        </div>
+      </div>
+      <div class="xmas-wrap">
+        <div class="xmas-icons">
+          <svg class="ic-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.9 7.5.6-5.7 4.9 1.7 7.3L12 17.9 5.6 21.7l1.7-7.3-5.7-4.9 7.5-.6z"/></svg>
+        </div>
+        <div class="xmas-box xmas-box-main snow-cap">
+          <p class="countdown-label" id="countdownLabel">New Year begins in</p>
+          <div class="countdown-grid" id="countdownGrid">
+            <div class="countdown-unit"><span class="countdown-n" id="cdDays">00</span><span class="countdown-l">Days</span></div>
+            <div class="countdown-sep">:</div>
+            <div class="countdown-unit"><span class="countdown-n" id="cdHours">00</span><span class="countdown-l">Hours</span></div>
+            <div class="countdown-sep">:</div>
+            <div class="countdown-unit"><span class="countdown-n" id="cdMins">00</span><span class="countdown-l">Minutes</span></div>
+            <div class="countdown-sep">:</div>
+            <div class="countdown-unit"><span class="countdown-n" id="cdSecs">00</span><span class="countdown-l">Seconds</span></div>
+          </div>
+        </div>
+        <div class="xmas-box xmas-box-foot snow-cap">
+          <p class="xmas-foot">Midnight, January 1, 2027 &middot; Palau Time</p>
         </div>
       </div>
     </section>
@@ -3275,6 +3347,42 @@
       document.addEventListener(evt, function () { ctx.resume(); }, { once: true });
     });
   }
+})();
+</script>
+
+<script>
+(function () {
+  // Live New Year's countdown for the "Welcome, 2027" slide. Shares the same
+  // holiday-season window as the rest of the decorations (Palau time, UTC+9).
+  var COUNTDOWN_EXPIRES = '2027-01-03';
+  var palauToday = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  if (palauToday >= COUNTDOWN_EXPIRES) return;
+
+  var target = Date.UTC(2026, 11, 31, 15, 0, 0); // 2027-01-01 00:00:00 Palau time (UTC+9)
+  var labelEl = document.getElementById('countdownLabel');
+  var dEl = document.getElementById('cdDays');
+  var hEl = document.getElementById('cdHours');
+  var mEl = document.getElementById('cdMins');
+  var sEl = document.getElementById('cdSecs');
+  if (!labelEl || !dEl || !hEl || !mEl || !sEl) return;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function tick() {
+    var diff = target - Date.now();
+    if (diff <= 0) {
+      labelEl.textContent = 'Happy New Year, BRT!';
+      dEl.textContent = hEl.textContent = mEl.textContent = sEl.textContent = '00';
+      return;
+    }
+    var totalSec = Math.floor(diff / 1000);
+    dEl.textContent = pad(Math.floor(totalSec / 86400));
+    hEl.textContent = pad(Math.floor((totalSec % 86400) / 3600));
+    mEl.textContent = pad(Math.floor((totalSec % 3600) / 60));
+    sEl.textContent = pad(totalSec % 60);
+  }
+  tick();
+  setInterval(tick, 1000);
 })();
 </script>
 
