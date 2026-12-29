@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>BRT Bulletin</title>
+<style>
+  html,body{margin:0;height:100%;background:#212766;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
+  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6vw;box-sizing:border-box}
+  h1{font-size:64px;margin:0 0 8px;color:#FFFF01;letter-spacing:2px}
+  .sub{font-size:26px;color:#9fb3ff;margin-bottom:40px}
+  .url{font-size:22px;color:#cfd8ff;word-break:break-all;max-width:1500px;margin-bottom:36px}
+  .count{font-size:34px;margin-bottom:24px}
+  .hint{font-size:24px;color:#0099FF}
+  .msg{font-size:26px;color:#ffb3b3;margin-top:24px;min-height:32px}
+  #settings{display:none}
+  label{display:block;font-size:26px;margin:18px 0 8px;text-align:left}
+  input{width:1400px;max-width:88vw;font-size:26px;padding:14px 18px;border-radius:8px;border:3px solid #0099FF;background:#fff;color:#000;box-sizing:border-box}
+  input:focus,button:focus{outline:4px solid #FFFF01}
+  .row{margin-top:32px}
+  button{font-size:28px;padding:14px 40px;margin:0 12px;border-radius:8px;border:0;background:#0099FF;color:#fff}
+  button.sec{background:#4a5199}
+  .small{font-size:20px;color:#9fb3ff;margin-top:28px}
+</style>
+</head>
+<body>
+<div class="wrap" id="splash">
+  <h1>BRT Bulletin</h1>
+  <div class="sub">Bureau of Revenue &amp; Taxation · Office Display</div>
+  <div class="url" id="urlShow"></div>
+  <div class="count" id="count"></div>
+  <div class="hint">Press <b>OK</b> on the remote to change the web address</div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div class="wrap" id="settings">
+  <h1>Display Settings</h1>
+  <label for="urlIn">Web address (URL) to show on this TV</label>
+  <input id="urlIn" type="url" spellcheck="false" autocomplete="off">
+  <div class="row">
+    <button id="saveBtn">Save &amp; Start</button>
+    <button id="resetBtn" class="sec">Reset to BRT Bulletin</button>
+    <button id="cancelBtn" class="sec">Cancel</button>
+  </div>
+  <div class="small">Use the arrow keys to move between buttons and OK to press. The setting is saved on this TV.</div>
+</div>
+
+<script>
+(function(){
+  // Default page: the BRT Bulletin (public share link).
+  var DEFAULT_URL = "https://elwikeda-lgtm.github.io/brt-bulletin/";
+  var COUNTDOWN = 8;          // seconds before the page opens
+  var RETRY_SECONDS = 30;     // wait this long and retry if the TV is offline
+  var KEY = "brtKioskUrl";
+
+  function getUrl(){
+    try { return localStorage.getItem(KEY) || DEFAULT_URL; } catch(e){ return DEFAULT_URL; }
+  }
+  function setUrl(u){
+    try { localStorage.setItem(KEY, u); } catch(e){}
+  }
+
+  var splash = document.getElementById("splash");
+  var settings = document.getElementById("settings");
+  var countEl = document.getElementById("count");
+  var msgEl = document.getElementById("msg");
+  var urlIn = document.getElementById("urlIn");
+  var timer = null, left = COUNTDOWN, inSettings = false;
+
+  function showSplash(){
+    inSettings = false;
+    settings.style.display = "none";
+    splash.style.display = "flex";
+    document.getElementById("urlShow").textContent = getUrl();
+    left = COUNTDOWN;
+    msgEl.textContent = "";
+    tick();
+  }
+
+  function tick(){
+    clearTimeout(timer);
+    if (inSettings) return;
+    if (!navigator.onLine){
+      countEl.textContent = "Waiting for network…";
+      msgEl.textContent = "This TV is not connected to the internet. Retrying in " + RETRY_SECONDS + " seconds.";
+      timer = setTimeout(function(){ msgEl.textContent=""; tick(); }, RETRY_SECONDS*1000);
+      return;
+    }
+    if (left <= 0){ go(); return; }
+    countEl.textContent = "Opening in " + left + "…";
+    left--;
+    timer = setTimeout(tick, 1000);
+  }
+
+  function go(){
+    countEl.textContent = "Opening…";
+    // Replace (not push) so Back does not bounce through this screen.
+    window.location.replace(getUrl());
+  }
+
+  function openSettings(){
+    clearTimeout(timer);
+    inSettings = true;
+    splash.style.display = "none";
+    settings.style.display = "flex";
+    urlIn.value = getUrl();
+    setTimeout(function(){ urlIn.focus(); }, 50);
+  }
+
+  function save(){
+    var u = (urlIn.value || "").trim();
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+    if (!u) u = DEFAULT_URL;
+    setUrl(u);
+    showSplash();
+  }
+
+  document.getElementById("saveBtn").onclick = save;
+  document.getElementById("resetBtn").onclick = function(){ urlIn.value = DEFAULT_URL; save(); };
+  document.getElementById("cancelBtn").onclick = showSplash;
+
+  var focusables = ["urlIn","saveBtn","resetBtn","cancelBtn"];
+  document.addEventListener("keydown", function(e){
+    var k = e.keyCode;
+    if (!inSettings){
+      if (k === 13){ e.preventDefault(); openSettings(); }   // OK
+      return;
+    }
+    if (k === 461 || k === 27){ e.preventDefault(); showSplash(); return; } // Back / Esc
+    var i = focusables.indexOf(document.activeElement && document.activeElement.id);
+    if (k === 40 && i === 0){ e.preventDefault(); document.getElementById("saveBtn").focus(); }        // Down
+    else if (k === 38 && i > 0){ e.preventDefault(); urlIn.focus(); }                                   // Up
+    else if (k === 39 && i > 0 && i < 3){ e.preventDefault(); document.getElementById(focusables[i+1]).focus(); } // Right
+    else if (k === 37 && i > 1){ e.preventDefault(); document.getElementById(focusables[i-1]).focus(); }          // Left
+    else if (k === 13 && i === 0){ e.preventDefault(); document.getElementById("saveBtn").focus(); }
+  });
+
+  window.addEventListener("online", function(){ if(!inSettings){ left = 3; tick(); } });
+  showSplash();
+})();
+</script>
+</body>
+</html>

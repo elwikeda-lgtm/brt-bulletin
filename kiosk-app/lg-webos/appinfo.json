@@ -1,0 +1,15 @@
+{
+  "id": "gov.palau.brt.kiosk",
+  "version": "1.0.1",
+  "vendor": "Palau Bureau of Revenue and Taxation",
+  "type": "web",
+  "main": "index.html",
+  "title": "BRT Bulletin",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#212766",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "handlesRelaunch": false,
+  "requiredACG": []
+}
